@@ -10,11 +10,17 @@ pub enum ResourceType {
 }
 
 impl ResourceType {
-    pub fn directory(&self) -> &'static str {
+    pub const fn directory(&self) -> &'static str {
         match self {
             Self::Mod => "mods",
             Self::ResourcePack => "resourcepacks",
             Self::ShaderPack => "shaderpacks",
+        }
+    }
+    pub const fn extension(&self) -> &'static str {
+        match self {
+            Self::Mod => "jar",
+            Self::ResourcePack | ResourceType::ShaderPack => "zip",
         }
     }
 }
@@ -26,5 +32,5 @@ pub struct InstalledResource {
     pub relative_path: PathBuf,
     pub file_name: String,
     pub size: u64,
-    pub sha256: String,
+    pub blake3: String,
 }

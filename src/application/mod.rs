@@ -1,2 +1,2 @@
 mod planner_service;
-mod scanner_service;
+pub mod scanner_service;

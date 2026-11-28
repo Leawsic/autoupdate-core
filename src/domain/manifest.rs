@@ -70,11 +70,8 @@ fn default_required() -> bool {
 pub struct FileInfo {
     pub name: String,
     pub size: u64,
-    pub sha256: String,
+    pub blake3: String,
     pub url: String,
-
-    #[serde(default)]
-    pub sha1: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

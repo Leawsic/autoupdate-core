@@ -10,7 +10,7 @@ pub struct UpdateAction {
     pub target_path: PathBuf,
     pub download_url: Option<String>,
     // 目标文件预期哈希
-    pub expected_sha256: Option<String>,
+    pub expected_blake3: Option<String>,
     pub expected_size: Option<u64>,
     // 留作 Update 和 Remove 用
     pub old_path: Option<PathBuf>,

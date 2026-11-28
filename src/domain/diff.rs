@@ -75,7 +75,7 @@ impl ManifestDiffService {
                 for entry in &ctnt.contents {
                     match new_map.get(entry.id.as_str()) {
                         Some(e) => {
-                            let k = if entry.file.sha256 != e.file.sha256 {
+                            let k = if entry.file.blake3 != e.file.blake3 {
                                 ChangeKind::ContentChanged
                             } else {
                                 ChangeKind::Unchanged
