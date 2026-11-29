@@ -81,12 +81,7 @@ impl ScannerService {
             Some(e) => e,
             None => return false,
         };
-        match res_t {
-            ResourceType::Mod => ext.eq_ignore_ascii_case(ResourceType::Mod.extension()),
-            ResourceType::ResourcePack | ResourceType::ShaderPack => {
-                ext.eq_ignore_ascii_case(ResourceType::ShaderPack.extension())
-            }
-        }
+        ext.eq_ignore_ascii_case(res_t.extension())
     }
 }
 

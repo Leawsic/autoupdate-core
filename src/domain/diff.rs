@@ -15,39 +15,7 @@ pub enum ChangeKind {
 // 资源变化记录
 pub struct ManifestChange {
     pub kind: ChangeKind,
-
-    pub old: Option<ContentEntry>,
-    pub new: Option<ContentEntry>,
-}
-
-impl ManifestChange {
-    pub fn resource_id(&self) -> &str {
-        self.old.as_ref().or(self.new.as_ref()).unwrap().id.as_str()
-    }
-}
-
-impl ManifestChange {
-    pub fn added(new: ContentEntry) -> ManifestChange {
-        ManifestChange {
-            kind: ChangeKind::Added,
-            old: None,
-            new: Some(new),
-        }
-    }
-    pub fn removed(old: ContentEntry) -> ManifestChange {
-        ManifestChange {
-            kind: ChangeKind::Removed,
-            old: Some(old),
-            new: None,
-        }
-    }
-    pub fn both_exist(old: ContentEntry, new: ContentEntry, kind: ChangeKind) -> ManifestChange {
-        ManifestChange {
-            kind,
-            old: Some(old),
-            new: Some(new),
-        }
-    }
+    pub resource_id: String,
 }
 
 #[derive(Debug, Clone)]
@@ -59,55 +27,40 @@ pub struct ManifestDiffService;
 
 impl ManifestDiffService {
     pub fn compare(old: Option<&Manifest>, new: &Manifest) -> ManifestDiff {
-        let mut res = ManifestDiff {
-            changes: Vec::new(),
-        };
+        let mut changes = Vec::new();
 
-        match old {
-            None => {
-                return all_new_diff(new);
-            }
-            Some(ctnt) => {
-                let old_map: HashMap<&str, &ContentEntry> =
-                    ctnt.contents.iter().map(|c| (c.id.as_str(), c)).collect();
-                let new_map: HashMap<&str, &ContentEntry> =
-                    new.contents.iter().map(|c| (c.id.as_str(), c)).collect();
-                for entry in &ctnt.contents {
-                    match new_map.get(entry.id.as_str()) {
-                        Some(e) => {
-                            let k = if entry.file.blake3 != e.file.blake3 {
-                                ChangeKind::ContentChanged
-                            } else {
-                                ChangeKind::Unchanged
-                            };
-                            res.changes.push(ManifestChange::both_exist(
-                                entry.clone(),
-                                (*e).clone(),
-                                k,
-                            ));
-                        }
-                        None => {
-                            res.changes.push(ManifestChange::removed(entry.clone()));
-                        }
+        let old_map: HashMap<&str, &ContentEntry> = old
+            .into_iter()
+            .flat_map(|m| &m.contents)
+            .map(|en| (en.id.as_str(), en))
+            .collect();
+        let new_map: HashMap<&str, &ContentEntry> =
+            new.contents.iter().map(|e| (e.id.as_str(), e)).collect();
+        for (id, old_entry) in &old_map {
+            let kind = match new_map.get(id) {
+                None => ChangeKind::Removed,
+                Some(new) => {
+                    if old_entry.file.blake3 != new.file.blake3 {
+                        ChangeKind::ContentChanged
+                    } else {
+                        ChangeKind::Unchanged
                     }
                 }
-                for new_entry in &new.contents {
-                    if let None = old_map.get(new_entry.id.as_str()) {
-                        res.changes.push(ManifestChange::added(new_entry.clone()));
-                    }
-                }
+            };
+            changes.push(ManifestChange {
+                kind,
+                resource_id: (*id).to_string(),
+            });
+        }
+        for id in new_map.keys() {
+            if !old_map.contains_key(id) {
+                changes.push(ManifestChange {
+                    kind: ChangeKind::Added,
+                    resource_id: (*id).to_string(),
+                });
             }
         }
-        res
-    }
-}
 
-fn all_new_diff(new: &Manifest) -> ManifestDiff {
-    let mut res = ManifestDiff {
-        changes: Vec::new(),
-    };
-    for entry in new.contents.iter() {
-        res.changes.push(ManifestChange::added(entry.clone()));
+        ManifestDiff { changes }
     }
-    res
 }

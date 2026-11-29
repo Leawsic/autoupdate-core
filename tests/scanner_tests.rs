@@ -99,14 +99,32 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
 
-        tokio::fs::create_dir_all(root.join(MOD_DIR)).await.unwrap();
+        fs::create_dir_all(root.join(MOD_DIR)).await.unwrap();
 
-        tokio::fs::write(root.join(Path::new(MOD_DIR).join("EXAMPLE.JAR")), "mod")
+        fs::write(root.join(Path::new(MOD_DIR).join("EXAMPLE.JAR")), "mod")
             .await
             .unwrap();
 
         let context = create_context(root);
         let result = ScannerService::scan(&context).await.unwrap();
         assert_eq!(result.resources.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn scan_empty_file_hash() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        fs::create_dir_all(root.join(MOD_DIR)).await.unwrap();
+
+        fs::write(root.join(Path::new(MOD_DIR).join("test.jar")), "")
+            .await
+            .unwrap();
+
+        let ct = create_context(root);
+        let res = ScannerService::scan(&ct).await.unwrap();
+        assert_eq!(
+            res.resources.first().unwrap().blake3,
+            blake3::hash("".as_bytes()).to_hex().to_string()
+        );
     }
 }
