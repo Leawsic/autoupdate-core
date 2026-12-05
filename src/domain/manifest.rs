@@ -50,7 +50,7 @@ pub struct ContentEntry {
     pub side: Option<EnvironmentSide>,
 
     #[serde(default)]
-    pub dependencies: Option<Vec<String>>,
+    pub dependencies: Vec<String>,
 
     #[serde(default)]
     pub order: Option<i32>,

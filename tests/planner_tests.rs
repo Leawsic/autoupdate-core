@@ -45,7 +45,7 @@ mod tests {
                 }),
                 required: true,
                 side: Some(EnvironmentSide::Client),
-                dependencies: None,
+                dependencies: Vec::new(),
                 order: None,
                 shader_loader: None,
                 matching_version: None,

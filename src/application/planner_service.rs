@@ -109,6 +109,7 @@ impl PlannerService {
             }
         }
 
+        actions.sort_by_key(|a| a.resource_id.to_string());
         Ok(UpdatePlan {
             pack_id: new_manifest.pack.id.clone(),
             from_version: old_manifest.map(|m| m.pack.version.clone()),
@@ -155,11 +156,11 @@ fn make_conflict(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Conflict,
         resource_type: entry.resource_type,
-        target_path: target.to_path_buf(),
-        download_url: Some(entry.file.url.to_string()),
-        expected_blake3: Some(entry.file.blake3.to_string()),
-        expected_size: Some(entry.file.size),
-        old_path: Some(target),
+        target_path: target,
+        download_url: None,
+        expected_blake3: None,
+        expected_size: None,
+        old_path: None,
     };
 }
 fn make_update(entry: &ContentEntry, np: PathBuf, op: PathBuf) -> UpdateAction {
@@ -189,7 +190,7 @@ fn make_add(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
 fn make_remove(entry: &ContentEntry, tgt: PathBuf) -> UpdateAction {
     return UpdateAction {
         resource_id: entry.id.to_string(),
-        action_type: ActionType::Add,
+        action_type: ActionType::Remove,
         resource_type: entry.resource_type,
         target_path: tgt,
         download_url: None,
