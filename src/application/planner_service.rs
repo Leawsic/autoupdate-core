@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Component, Path, PathBuf},
 };
 
@@ -23,8 +23,6 @@ impl PlannerService {
         diff: &ManifestDiff,
         scan: &ScanResult,
     ) -> Result<UpdatePlan, CoreError> {
-        validate_target(new_manifest)?;
-
         if let Some(old) = old_manifest {
             if old.pack.id != new_manifest.pack.id {
                 return Err(CoreError::InvalidState(
@@ -48,62 +46,48 @@ impl PlannerService {
             .map(|r| (r.relative_path.as_path(), r))
             .collect();
         let mut actions = Vec::new();
+
         for change in &diff.changes {
-            let old = old_map.get(change.resource_id.as_str()).copied();
-            let new = new_map.get(change.resource_id.as_str()).copied();
+            let id = change.resource_id.as_str();
             match change.kind {
                 ChangeKind::Added => {
-                    let entry =
-                        new.ok_or_else(|| CoreError::InvalidState("Missing new entry".into()))?;
-                    let target = target_path(entry)?;
+                    let new_entry = new_map[id];
+                    let target = target_path(new_entry)?;
                     match installed_map.get(target.as_path()) {
-                        None => actions.push(make_add(entry, target)),
-                        Some(ins) if ins.blake3 == entry.file.blake3 => {
-                            actions.push(make_keep(entry, target))
+                        None => actions.push(make_add(new_entry, target)),
+                        Some(ins) if ins.blake3 == new_entry.file.blake3 => {
+                            actions.push(make_keep(new_entry, target))
                         }
-                        Some(_) => actions.push(make_conflict(entry, target)),
+                        Some(_) => actions.push(make_conflict(new_entry, target)),
                     }
                 }
+
                 ChangeKind::Removed => {
-                    let entry =
-                        old.ok_or_else(|| CoreError::InvalidState("Missing old entry".into()))?;
+                    let entry = old_map[id];
                     let target = target_path(entry)?;
                     if installed_map.contains_key(target.as_path()) {
                         actions.push(make_remove(entry, target));
                     }
                 }
-                ChangeKind::ContentChanged => {
-                    let old_e =
-                        old.ok_or_else(|| CoreError::InvalidState("Missing old entry".into()))?;
-                    let new_e =
-                        new.ok_or_else(|| CoreError::InvalidState("Missing new entry".into()))?;
-                    let op = target_path(old_e)?;
-                    let np = target_path(new_e)?;
-                    if let Some(ins) = installed_map.get(np.as_path()) {
-                        if ins.blake3 == new_e.file.blake3 {
-                            actions.push(make_keep(new_e, np));
-                        } else if op == np {
-                            actions.push(make_update(new_e, np, op));
-                        } else {
-                            // if 新目标路径已被占用
-                            actions.push(make_conflict(new_e, np));
+
+                ChangeKind::ContentChanged | ChangeKind::Unchanged => {
+                    let new_entry = new_map[id];
+                    let old_entry = old_map.get(id).copied();
+                    let target = target_path(new_entry)?;
+
+                    match installed_map.get(target.as_path()) {
+                        None => actions.push(make_add(new_entry, target)),
+                        Some(insd) if insd.blake3 == new_entry.file.blake3 => {
+                            actions.push(make_keep(new_entry, target))
                         }
-                    } else if installed_map.contains_key(op.as_path()) {
-                        actions.push(make_update(new_e, np, op));
-                    } else {
-                        actions.push(make_add(new_e, np));
-                    }
-                }
-                ChangeKind::Unchanged => {
-                    let en =
-                        new.ok_or_else(|| CoreError::InvalidState("Missing new entry".into()))?;
-                    let tgt = target_path(en)?;
-                    match installed_map.get(tgt.as_path()) {
-                        None => actions.push(make_add(en, tgt)),
-                        Some(ins) if ins.blake3 == en.file.blake3 => {
-                            actions.push(make_keep(en, tgt))
-                        }
-                        Some(_) => actions.push(make_update(en, tgt.to_path_buf(), tgt)),
+                        Some(_) => actions.push(make_update(
+                            new_entry,
+                            target.clone(),
+                            old_entry
+                                .map(|e| target_path(e))
+                                .transpose()?
+                                .unwrap_or(target),
+                        )),
                     }
                 }
             }
@@ -117,20 +101,6 @@ impl PlannerService {
             actions,
         })
     }
-}
-
-fn validate_target(t: &Manifest) -> Result<(), CoreError> {
-    let mut ts = HashSet::new();
-    for e in &t.contents {
-        let p = target_path(e)?;
-        if !ts.insert(p.clone()) {
-            return Err(CoreError::Conflict(format!(
-                "Duplicate path: {}",
-                p.display()
-            )));
-        }
-    }
-    Ok(())
 }
 
 fn target_path(entry: &ContentEntry) -> Result<PathBuf, CoreError> {
@@ -154,7 +124,7 @@ fn validate_file_name(name: &str) -> Result<(), CoreError> {
 }
 
 fn make_keep(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
-    return UpdateAction {
+    UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Keep,
         resource_type: entry.resource_type,
@@ -163,10 +133,10 @@ fn make_keep(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
         expected_blake3: None,
         expected_size: None,
         old_path: None,
-    };
+    }
 }
 fn make_conflict(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
-    return UpdateAction {
+    UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Conflict,
         resource_type: entry.resource_type,
@@ -175,10 +145,10 @@ fn make_conflict(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
         expected_blake3: None,
         expected_size: None,
         old_path: None,
-    };
+    }
 }
 fn make_update(entry: &ContentEntry, np: PathBuf, op: PathBuf) -> UpdateAction {
-    return UpdateAction {
+    UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Update,
         resource_type: entry.resource_type,
@@ -187,10 +157,10 @@ fn make_update(entry: &ContentEntry, np: PathBuf, op: PathBuf) -> UpdateAction {
         expected_blake3: Some(entry.file.blake3.to_string()),
         expected_size: Some(entry.file.size),
         old_path: Some(op),
-    };
+    }
 }
 fn make_add(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
-    return UpdateAction {
+    UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Add,
         resource_type: entry.resource_type,
@@ -199,10 +169,10 @@ fn make_add(entry: &ContentEntry, target: PathBuf) -> UpdateAction {
         expected_blake3: Some(entry.file.blake3.to_string()),
         expected_size: Some(entry.file.size),
         old_path: None,
-    };
+    }
 }
 fn make_remove(entry: &ContentEntry, tgt: PathBuf) -> UpdateAction {
-    return UpdateAction {
+    UpdateAction {
         resource_id: entry.id.to_string(),
         action_type: ActionType::Remove,
         resource_type: entry.resource_type,
@@ -211,5 +181,5 @@ fn make_remove(entry: &ContentEntry, tgt: PathBuf) -> UpdateAction {
         expected_blake3: None,
         expected_size: None,
         old_path: None,
-    };
+    }
 }
