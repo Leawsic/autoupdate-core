@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schemaVersion", "pack", "environment", "contents"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pack": {
+      "type": "object",
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "required": ["gameVersion", "loader", "loaderVersion"],
+      "properties": {
+        "gameVersion": { "type": "string" },
+        "loader": { "type": "string" },
+        "loaderVersion": { "type": "string" }
+      }
+    },
+    "contents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "version", "file"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["mod", "resource_pack", "shader_pack"]
+          },
+          "version": { "type": "string" },
+          "file": {
+            "type": "object",
+            "required": ["name", "size", "blake3", "url"],
+            "properties": {
+              "name": { "type": "string" },
+              "size": { "type": "integer", "minimum": 0 },
+              "blake3": { "type": "string" },
+              "url": { "type": "string" }
+            }
+          },
+          "source": {
+            "type": ["object", "null"],
+            "required": ["platform"],
+            "properties": {
+              "platform": { "type": "string" },
+              "projectId": { "type": ["string", "null"] },
+              "versionId": { "type": ["string", "null"] }
+            }
+          },
+          "required": { "type": "boolean" },
+          "side": {
+            "type": ["string", "null"],
+            "enum": ["client", "server", "both", null]
+          },
+          "dependencies": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "order": { "type": ["integer", "null"] },
+          "shaderLoader": { "type": ["string", "null"] },
+          "matchingVersion": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

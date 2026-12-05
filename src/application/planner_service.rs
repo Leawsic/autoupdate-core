@@ -51,7 +51,9 @@ impl PlannerService {
             let id = change.resource_id.as_str();
             match change.kind {
                 ChangeKind::Added => {
-                    let new_entry = new_map[id];
+                    let new_entry = new_map.get(id).copied().ok_or_else(|| {
+                        CoreError::InvalidState(format!("Missing new manifest entry: {id}"))
+                    })?;
                     let target = target_path(new_entry)?;
                     match installed_map.get(target.as_path()) {
                         None => actions.push(make_add(new_entry, target)),
@@ -63,7 +65,9 @@ impl PlannerService {
                 }
 
                 ChangeKind::Removed => {
-                    let entry = old_map[id];
+                    let entry = old_map.get(id).copied().ok_or_else(|| {
+                        CoreError::InvalidState(format!("Missing old manifest entry: {id}"))
+                    })?;
                     let target = target_path(entry)?;
                     if installed_map.contains_key(target.as_path()) {
                         actions.push(make_remove(entry, target));
@@ -71,9 +75,18 @@ impl PlannerService {
                 }
 
                 ChangeKind::ContentChanged | ChangeKind::Unchanged => {
-                    let new_entry = new_map[id];
+                    let new_entry = new_map.get(id).copied().ok_or_else(|| {
+                        CoreError::InvalidState(format!("Missing new manifest entry: {id}"))
+                    })?;
                     let old_entry = old_map.get(id).copied();
+                    let old_target = target_path(old_entry.unwrap())?;
                     let target = target_path(new_entry)?;
+
+                    if old_target != target {
+                        return Err(CoreError::InvalidState(format!(
+                            "Resource target path changed for id: {id}"
+                        )));
+                    }
 
                     match installed_map.get(target.as_path()) {
                         None => actions.push(make_add(new_entry, target)),
