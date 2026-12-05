@@ -23,7 +23,7 @@ impl PlannerService {
         diff: &ManifestDiff,
         scan: &ScanResult,
     ) -> Result<UpdatePlan, CoreError> {
-        let mut tgts: HashSet<PathBuf> = HashSet::new();
+        validate_target(new_manifest)?;
 
         if let Some(old) = old_manifest {
             if old.pack.id != new_manifest.pack.id {
@@ -117,6 +117,20 @@ impl PlannerService {
             actions,
         })
     }
+}
+
+fn validate_target(t: &Manifest) -> Result<(), CoreError> {
+    let mut ts = HashSet::new();
+    for e in &t.contents {
+        let p = target_path(e)?;
+        if !ts.insert(p.clone()) {
+            return Err(CoreError::Conflict(format!(
+                "Duplicate path: {}",
+                p.display()
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn target_path(entry: &ContentEntry) -> Result<PathBuf, CoreError> {

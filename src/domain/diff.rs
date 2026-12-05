@@ -7,7 +7,6 @@ pub enum ChangeKind {
     Added,
     Removed,
     ContentChanged,
-    // TODO 仅文件名、元数据变化，哈希不变的情况交由 Planner 处理
     Unchanged,
 }
 
