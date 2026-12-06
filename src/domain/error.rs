@@ -18,6 +18,9 @@ pub enum CoreError {
     #[error("Hash mismatch: {0}")]
     HashMismatch(String),
 
+    #[error("File size mismatch: expected {expected}, got {actual}")]
+    SizeMismatch { expected: u64, actual: u64 },
+
     #[error("File conflict: {0}")]
     Conflict(String),
 

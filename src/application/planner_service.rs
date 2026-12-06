@@ -78,8 +78,10 @@ impl PlannerService {
                     let new_entry = new_map.get(id).copied().ok_or_else(|| {
                         CoreError::InvalidState(format!("Missing new manifest entry: {id}"))
                     })?;
-                    let old_entry = old_map.get(id).copied();
-                    let old_target = target_path(old_entry.unwrap())?;
+                    let old_entry = old_map.get(id).copied().ok_or_else(|| {
+                        CoreError::InvalidState(format!("Missing old manifest entry: {id}"))
+                    })?;
+                    let old_target = target_path(old_entry)?;
                     let target = target_path(new_entry)?;
 
                     if old_target != target {
@@ -93,14 +95,7 @@ impl PlannerService {
                         Some(insd) if insd.blake3 == new_entry.file.blake3 => {
                             actions.push(make_keep(new_entry, target))
                         }
-                        Some(_) => actions.push(make_update(
-                            new_entry,
-                            target.clone(),
-                            old_entry
-                                .map(|e| target_path(e))
-                                .transpose()?
-                                .unwrap_or(target),
-                        )),
+                        Some(_) => actions.push(make_update(new_entry, target.clone(), old_target)),
                     }
                 }
             }
