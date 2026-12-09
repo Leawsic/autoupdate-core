@@ -23,6 +23,7 @@ pub async fn install(
     plan: &UpdatePlan,
     download: &[DownloadedFile],
     instance_root: &Path,
+    transaction_id: &str,
 ) -> Result<(), CoreError> {
     let root = canonicalize(instance_root).await?;
     if let Some(action) = plan
@@ -99,41 +100,39 @@ pub async fn install(
         ));
     }
 
-    let staging_dir = download
-        .first()
-        .and_then(|f| f.staging_path.parent())
-        .ok_or_else(|| CoreError::InvalidState("Missing staging dir".into()))?;
+    if transaction_id.is_empty()
+        || !transaction_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(CoreError::InvalidState("Invalid transaction id".into()));
+    }
     let staging_root = root.join(".autoupdate").join("staging");
-    let staging_dir = canonicalize(staging_dir).await?;
-    let staging_root = canonicalize(staging_root).await?;
+    let staging_dir = staging_root.join(transaction_id);
+    create_dir_all(&staging_dir).await?;
 
+    let staging_dir = canonicalize(&staging_dir).await?;
+    let staging_root = canonicalize(&staging_root).await?;
+
+    // TODO still necessary?
     if !staging_dir.starts_with(&staging_root) {
         return Err(CoreError::InvalidState(
-            "Staging dir is outside specific dir".into(),
+            "Staging dir is outside staging root".into(),
         ));
     }
 
     for file in download {
         if file.staging_path.parent() != Some(staging_dir.as_path()) {
             return Err(CoreError::InvalidState(
-                "Download must share one staging dir".into(),
+                "Download must share staging dir".into(),
             ));
         }
-        let canonical = canonicalize(&file.staging_path).await?;
-        if !canonical.starts_with(&staging_dir) {
-            return Err(CoreError::InvalidState(
-                "Staging file is outside dir".into(),
-            ));
-        }
+        canonicalize(&file.staging_path).await?;
     }
-
-    let transaction_id = staging_dir
-        .file_name()
-        .ok_or_else(|| CoreError::InvalidState("Invalid staging transaction dir".into()))?;
     let backup_dir = root.join(".autoupdate").join("backup").join(transaction_id);
     create_dir_all(&backup_dir).await?;
-    let mut rollback = Vec::new();
 
+    let mut rollback = Vec::new();
     let res = apply_actions(
         &plan.actions,
         &download_map,

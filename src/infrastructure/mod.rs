@@ -1,4 +1,5 @@
-mod downloader;
+pub mod downloader;
 pub mod hasher;
-mod installer;
-mod manifest_parser;
+pub mod installer;
+pub mod manifest_parser;
+pub mod state_store;
